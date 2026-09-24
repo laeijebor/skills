@@ -1,13 +1,28 @@
 # leo-skills
 
-Personal Claude Code plugin marketplace.
+Personal delegate plugin and cross-client skill.
 
 ## Install
 
-```
-/plugin marketplace add /Users/leoijebor/dev/skills
+```text
+/plugin marketplace add <absolute-path-to-this-repo>
 /plugin install delegate@leo-skills
 ```
+
+For OpenCode, Codex, or Claude Code without the plugin, link the shared
+`delegate/` directory into the client's skills directory as `delegate`.
+If two Claude installations share the same underlying `skills/` directory,
+create that link only once:
+
+```bash
+ln -s "<absolute-path-to-this-repo>/delegate" ~/.config/opencode/skills/delegate
+ln -s "<absolute-path-to-this-repo>/delegate" ~/.codex/skills/delegate
+ln -s "<absolute-path-to-this-repo>/delegate" ~/.claudep/skills/delegate
+ln -s "<absolute-path-to-this-repo>/delegate" ~/.claudew/skills/delegate
+```
+
+The skill entry point is `delegate/SKILL.md`; all four links use the same
+capability matrix and runtime references. Restart the clients after installing.
 
 ## Plugins
 
