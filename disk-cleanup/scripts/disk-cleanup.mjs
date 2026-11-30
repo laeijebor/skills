@@ -637,10 +637,14 @@ async function fullStatus(path) {
 
 // Throws on work that neither `git status` nor a commit would account for, but removing the worktree
 // deletes. Run even when the worktree looks clean: these edits are exactly the ones status hides.
-async function refuseHiddenWork(path) {
+// With emptySubmodules, a submodule that was never checked out (empty folder) passes: removing it loses
+// nothing, and git's own remove refuses a populated one anyway.
+async function refuseHiddenWork(path, { emptySubmodules = false } = {}) {
   const entries = await indexEntries(path)
   // A submodule's work lives in the folder removal deletes; a commit records only its commit id.
-  const submodule = gitlinkIn(entries)
+  const isEmpty = (dir) => { try { return readdirSync(dir).length === 0 } catch { return !onDisk(dir) } }
+  const submodule = entries.filter((entry) => entry.split(' ')[1] === '160000').map(pathOf)
+    .find((sub) => !(emptySubmodules && isEmpty(join(path, sub))))
   if (submodule) throw new Error(`contains a submodule at ${submodule}; worktree kept`)
   // assume-unchanged (lowercase tag) and skip-worktree (S) hide edits from status and add. Sparse-checkout
   // files are S too, but those aren't on disk, so there is nothing to lose.
@@ -742,7 +746,7 @@ const actions = {
     // A worktree that was clean at audit time must still be clean; wip items save their work first instead.
     if (!item.force && !item.wip && state.dirty.length) throw new Error('worktree is no longer clean')
     // Clean by status isn't enough: a plain remove would still delete hidden edits, then the branch goes too.
-    if (!item.force && !item.wip) await refuseHiddenWork(item.path)
+    if (!item.force && !item.wip) await refuseHiddenWork(item.path, { emptySubmodules: true })
     if (item.auto && state.external.length) throw new Error(`process now running outside tmux: ${state.external[0].args}`)
     const shared = state.sessions.filter((session) => !session.exclusive)
     if (shared.length) throw new Error(`session(s) ${shared.map((session) => `"${session.name}"`).join(', ')} also use other folders; archive them from Commando first`)
