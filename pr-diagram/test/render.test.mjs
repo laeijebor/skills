@@ -179,3 +179,18 @@ test('the CLI renders a file and fails on a broken one', () => {
   assert.match(bad.stderr, /type: must be one of/);
   assert.match(spawnSync(process.execPath, [bin, 'fields', 'timeline'], { encoding: 'utf8' }).stdout, /scenarios: list of objects \(required/);
 });
+
+test('zones on either side of an empty centre keep to their own columns', () => {
+  const doc = {
+    type: 'architecture',
+    title: 'Left and right zones',
+    zones: [{ id: 'a', label: 'Client', at: 'left' }, { id: 'b', label: 'Server', at: 'right' }],
+    nodes: [{ id: 'app', label: 'App', zone: 'a' }, { id: 'ui', label: 'UI', zone: 'a' }, { id: 'api', label: 'API', zone: 'b' }, { id: 'db', label: 'DB', zone: 'b' }],
+    edges: [{ from: 'app', to: 'api' }, { from: 'api', to: 'db' }]
+  };
+  const out = render(doc);
+  assert.deepEqual(errors(out.issues), []);
+  const zones = [...out.svg.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="[\d.]+" rx="12" fill="#1a1d24"/g)].map((m) => [Number(m[1]), Number(m[1]) + Number(m[2])]).sort((p, q) => p[0] - q[0]);
+  assert.equal(zones.length, 2);
+  assert.ok(zones[0][1] <= zones[1][0], `zones overlap: ${JSON.stringify(zones)}`);
+});

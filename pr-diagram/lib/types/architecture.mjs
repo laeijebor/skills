@@ -98,11 +98,11 @@ export function render(doc) {
   const x = [0, 0, 0], y = [0, 0, 0];
   const lay = (sizes, pos, gap) => { let at = 0; sizes.forEach((s, i) => { pos[i] = at; if (s > 0) at += s + gap; }); };
   lay(colW, x, GAP); lay(rowH, y, 60);
-  const total = Math.max(...colW.map((w, i) => (w ? x[i] + w : 0)));
   for (const z of zones) {
     const b = base0(z);
-    // A stretched zone covers every column that holds something; otherwise it keeps its own column.
-    const left = z.c0 < b ? 0 : x[b], right = z.c1 > b ? total : x[b] + colW[b];
+    // A stretched zone covers the columns it stretched into that hold something; otherwise it keeps its own column.
+    const used = [0, 1, 2].filter((i) => i >= z.c0 && i <= z.c1 && (i === b || colW[i] > 0));
+    const left = x[Math.min(...used)], right = Math.max(...used.map((i) => x[i] + colW[i]));
     z.x = left; z.W = Math.max(z.w, right - left);
     z.y = z.r === 1 ? y[1] + (rowH[1] - z.h) / 2 : z.r === 2 ? y[2] + rowH[2] - z.h : y[0];
   }
