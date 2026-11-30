@@ -741,6 +741,8 @@ const actions = {
     if (state.dirty === null) throw new Error('git status failed')
     // A worktree that was clean at audit time must still be clean; wip items save their work first instead.
     if (!item.force && !item.wip && state.dirty.length) throw new Error('worktree is no longer clean')
+    // Clean by status isn't enough: a plain remove would still delete hidden edits, then the branch goes too.
+    if (!item.force && !item.wip) await refuseHiddenWork(item.path)
     if (item.auto && state.external.length) throw new Error(`process now running outside tmux: ${state.external[0].args}`)
     const shared = state.sessions.filter((session) => !session.exclusive)
     if (shared.length) throw new Error(`session(s) ${shared.map((session) => `"${session.name}"`).join(', ')} also use other folders; archive them from Commando first`)
