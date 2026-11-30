@@ -618,37 +618,48 @@ async function archiveWorktreeSessions(item, sessions, ctx) {
   return `archived ${archived.join(', ')}; Commando removed the worktree, branch kept${kept ? ` (${kept})` : ''}`
 }
 
-// Save every change git would add (ignored files excluded) as a commit on the worktree's branch, the
-// way Commando's Archive does. Refuses what a commit can't hold, including edits git hides from status,
-// so it runs even when the worktree looks clean. Returns the new HEAD and change count, or null when
-// there was nothing to save. A detached worktree passes no message: any change there is refused.
-async function saveWorkInProgress(path, message) {
-  const git = (args) => run('git', ['-C', path, ...args], { timeout: 600_000 })
-  const indexEntries = async () => {
-    const listed = await git(['ls-files', '-v', '--stage', '-z'])
-    if (listed.code) throw new Error(`git ls-files failed: ${listed.stderr.trim()}`)
-    return listed.stdout.split('\0').filter(Boolean) // `<tag> <mode> <object> <stage>\t<path>`
-  }
-  // The path is everything after the first tab; it may contain tabs itself.
-  const pathOf = (line) => line.slice(line.indexOf('\t') + 1)
-  const gitlinkIn = (entries) => { const line = entries.find((entry) => entry.split(' ')[1] === '160000'); return line && pathOf(line) }
-  const entries = await indexEntries()
+const gitIn = (path, args) => run('git', ['-C', path, ...args], { timeout: 600_000 })
+
+async function indexEntries(path) {
+  const listed = await gitIn(path, ['ls-files', '-v', '--stage', '-z'])
+  if (listed.code) throw new Error(`git ls-files failed: ${listed.stderr.trim()}`)
+  return listed.stdout.split('\0').filter(Boolean) // `<tag> <mode> <object> <stage>\t<path>`
+}
+// The path is everything after the first tab; it may contain tabs itself.
+const pathOf = (line) => line.slice(line.indexOf('\t') + 1)
+const gitlinkIn = (entries) => { const line = entries.find((entry) => entry.split(' ')[1] === '160000'); return line && pathOf(line) }
+
+async function fullStatus(path) {
+  const result = await gitIn(path, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none'])
+  if (result.code) throw new Error(`git status failed: ${result.stderr.trim()}`)
+  return parseStatus(result.stdout)
+}
+
+// Throws on work that neither `git status` nor a commit would account for, but removing the worktree
+// deletes. Run even when the worktree looks clean: these edits are exactly the ones status hides.
+async function refuseHiddenWork(path) {
+  const entries = await indexEntries(path)
   // A submodule's work lives in the folder removal deletes; a commit records only its commit id.
   const submodule = gitlinkIn(entries)
   if (submodule) throw new Error(`contains a submodule at ${submodule}; worktree kept`)
-  // assume-unchanged (lowercase tag) and skip-worktree (S) hide edits from add. Sparse-checkout files
-  // are S too, but those aren't on disk, so there is nothing to lose.
+  // assume-unchanged (lowercase tag) and skip-worktree (S) hide edits from status and add. Sparse-checkout
+  // files are S too, but those aren't on disk, so there is nothing to lose.
   const hidden = entries.find((line) => /^[a-z] /.test(line) || (line.startsWith('S ') && onDisk(join(path, pathOf(line)))))
   if (hidden) throw new Error(`git is told to ignore edits to ${pathOf(hidden)} (assume-unchanged or skip-worktree); worktree kept`)
-  const status = async () => {
-    const result = await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none'])
-    if (result.code) throw new Error(`git status failed: ${result.stderr.trim()}`)
-    return parseStatus(result.stdout)
-  }
-  if ((await status()).some((file) => /^(DD|AU|UD|UA|DU|AA|UU)$/.test(file.code))) throw new Error('unresolved merge conflicts; worktree kept')
+  if ((await fullStatus(path)).some((file) => /^(DD|AU|UD|UA|DU|AA|UU)$/.test(file.code))) throw new Error('unresolved merge conflicts; worktree kept')
   // A nested repository's history lives in its own .git, which no commit of the outer repo holds.
   const nested = await nestedRepository(path)
   if (nested) throw new Error(`contains another git repository at ${nested}; worktree kept`)
+}
+
+// Save every change git would add (ignored files excluded) as a commit on the worktree's branch, the
+// way Commando's Archive does. Refuses what a commit can't hold (see refuseHiddenWork). Returns the new
+// HEAD and change count, or null when there was nothing to save. A detached worktree passes no message:
+// any change there is refused.
+async function saveWorkInProgress(path, message) {
+  const git = (args) => gitIn(path, args)
+  const status = () => fullStatus(path)
+  await refuseHiddenWork(path)
   const pending = (await status()).length
   if (!pending) return null
   if (!message) throw new Error('uncommitted changes on a detached HEAD, which no branch would keep; worktree kept')
@@ -676,7 +687,7 @@ async function saveWorkInProgress(path, message) {
     const added = await git(['add', '--all'])
     if (added.code) throw new Error(`git add failed: ${added.stderr.trim()}`)
     // Backstop for the walk above: anything staged as a bare commit id would drop its files.
-    const gitlink = gitlinkIn(await indexEntries())
+    const gitlink = gitlinkIn(await indexEntries(path))
     if (gitlink) throw new Error(`contains another git repository at ${gitlink}`)
     if (await hasStaged()) await commit(message)
   } catch (error) {
