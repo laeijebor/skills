@@ -20,6 +20,8 @@ Workflow: outline → pick layouts → gather evidence → write `deck.html` →
 
 Start with the audience, the decision and a sequence of sentence headlines.
 Scaffold with `new`, then edit the copied HTML. Keep evidence beside the deck.
+Put the deck folder somewhere permanent: the project, or `~/.commando/decks/<name>`
+in Commando. Never `/tmp`: macOS empties it on restart, and the deck is lost.
 After each material change, run the checker and inspect every resulting PNG.
 Fix errors and review warnings before exporting. Automated checks cannot judge
 whether the evidence supports the story.
@@ -215,5 +217,5 @@ The check JSON has `ok` and `slides`, each with `id`, `title`, `png` and `issues
 ## In Commando
 
 If a `commando-slides` skill is available, use it to show the deck in a Commando
-tab. Otherwise open the PDF/HTML with the tools available in your environment.
+tab, and build the deck in `~/.commando/decks/<name>`. Otherwise open the PDF/HTML with the tools available in your environment.
 Publishing to an evidence gallery is v2 and is not part of this version.
