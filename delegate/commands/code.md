@@ -24,8 +24,9 @@ Flow:
    slices, run them as parallel delegations; otherwise keep it as one task. Apply the
    isolation policy: reuse the current worktree unless parallel writers could collide.
 3. **Route via the matrix.** Pick the delegate (and effort) whose dimensions match the
-   task. `--model <model>` in the arguments overrides your choice. Remember: UI/visual
-   work does not go to Codex models — the matrix marks who is trusted for it.
+   task. `--model <model>` in the arguments overrides your choice. For UI/visual
+   work, use the matrix's visual-taste scores and "Use when" notes to choose the
+   appropriate reviewer or implementer.
 4. **Write the handoff packet** per the template: standalone, one task per run, explicit
    done-definition, verification loop, stop conditions.
 5. **Execute** per the exec-mode policy (`--wait`/`--background` override). While a
