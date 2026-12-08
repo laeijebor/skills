@@ -2,26 +2,26 @@
 
 ## Codex runtime (`runtime: codex`)
 
-Non-interactive runs via `codex exec`. Default to `gpt-6-sol` at high reasoning effort;
+Non-interactive runs via `codex exec`. Default to `gpt-6.2-sol` at high reasoning effort;
 pin both explicitly rather than relying on the user's `~/.codex/config.toml`.
 
 Write-capable coding task (in the current worktree):
 
 ```bash
-codex exec -m gpt-6-sol -c model_reasoning_effort="high" --sandbox workspace-write -o /tmp/delegate-last-msg.md "<packet>"
+codex exec -m gpt-6.2-sol -c model_reasoning_effort="high" --sandbox workspace-write -o /tmp/delegate-last-msg.md "<packet>"
 ```
 
 Read-only review task:
 
 ```bash
-codex exec -m gpt-6-sol -c model_reasoning_effort="high" --sandbox read-only -o /tmp/delegate-review-msg.md "<packet>"
+codex exec -m gpt-6.2-sol -c model_reasoning_effort="high" --sandbox read-only -o /tmp/delegate-review-msg.md "<packet>"
 ```
 
 Flag reference:
 
-- `-m <model>` — override model (`gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.3-codex-spark`).
+- `-m <model>` — override model (`gpt-6.2-astra`, `gpt-6.1-terra`, `gpt-6-luna`).
 - `-c model_reasoning_effort="low"` — effort override (`minimal|low|medium|high|xhigh`);
-  this is the cost dial for GPT-6 Sol without changing model.
+  this is the cost dial for GPT-6.2 Sol without changing model.
 - `-C <dir>` — run in another directory (an isolation worktree).
 - `-o <file>` — write the final message to a file; read that instead of scraping stdout.
   Use a unique file per parallel run.
@@ -37,8 +37,8 @@ Claude subagents via the native Agent tool — these bill to the Claude plan (se
 - Search/exploration → `Explore` agent (or `general-purpose`), model `haiku`.
 - Light coding in-harness → `general-purpose`, model `sonnet`.
 - Claude-runtime visual/UI/architecture work → `general-purpose`, model `opus`.
-  For visual/UI design, Codex `gpt-6-sol` at high effort has equal visual-taste
-  standing with Fable; choose based on quota, context, and runtime needs.
+  Visual/UI design and taste calls belong here (or in a Fable fork): Codex Sol and
+  Astra rate one point lower on visual taste.
 - Context-sparing judgment fork → `subagent_type: "fork"` (inherits full conversation;
   model is always the orchestrator's own).
 - Parallel independent subagents: send the Agent calls in one message.
